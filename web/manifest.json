@@ -1,0 +1,9 @@
+{
+  "name": "Peter",
+  "short_name": "Peter",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#07080a",
+  "theme_color": "#07080a"
+}

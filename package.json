@@ -1,0 +1,10 @@
+{
+  "name": "peter",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node server/test.js"
+  }
+}
