@@ -1,73 +1,112 @@
-# Peter
+# Peter — Voice AI Desk Assistant
 
-Voice desk assistant. Everything runs on the phone: Termux hosts the brain, Chrome shows the live dashboard.
+Peter is a voice-first personal OS and desk assistant. It turns a dedicated smartphone (such as a Samsung Galaxy A30) into an always-on interactive desk terminal with a live dashboard, proactive spoken routines, deadline reminders, and Spotify voice control.
+
+To achieve sub-second conversational latency with complex multi-turn tool calling, Peter utilizes a **two-tier architecture**: the phone handles the display, microphone, audio, and scheduler, while LLM inference is hosted on a laptop, desktop GPU, or home server over local Wi-Fi.
 
 ```
-web/      dashboard (ambient orb, live task cards, countdowns, Spotify player)
-server/   brain: HTTP + SSE stream + proactive scheduler + tool loop (zero dependencies)
+web/      ambient dashboard (clock, orb visualizer, live task cards, Spotify player)
+server/   Node.js backend: HTTP + SSE stream + proactive scheduler + tool registry (zero dependencies)
 ```
-
-## Features
-
-- 🕒 **Live Desk Screen**: Ambient clock, date, glowing voice visualizer orb, subtle anti-burn-in drift.
-- 📋 **Live Tasks & Deadlines**: Natural voice scheduling (*"Remind me to have coffee at 10"* or *"in 15 minutes"*), interactive tap-to-complete checkmarks, countdown badges (*"in 15m"*, *"overdue"*).
-- 🔁 **Daily Recurring Routines**: Automatic habit reminders (*"Daily routine gym at 7am"*, *"Shower at 8am"*, *"Journal at 10pm"*).
-- 🗣️ **Proactive Voice & Follow-Up Loop**: When time is up, Peter proactively speaks. After a set interval (e.g. 10m), Peter follows up (*"Did you finish your coffee? Can I mark it done?"*) and automatically listens for your confirmation (*"Yes"*, *"Done"*, or *"Snooze 10m"*).
-- 🎵 **Spotify Voice Control**: Full Spotify Connect control (*"Play lo-fi beats"*, *"Pause"*, *"Skip song"*, *"Volume 70%"*) with live mini-player widget.
 
 ---
 
-## On the phone (Termux)
+## Key Features
 
-```sh
-pkg install nodejs git
-# Ollama: try `pkg install tur-repo && pkg install ollama`, else the official
-# linux-arm64 tarball from ollama.com/download/linux
-ollama serve &
-ollama pull llama3.2:1b        # 3GB RAM total — 1B is the realistic ceiling
+* 🕒 **Ambient Desk Screen**: Minimalist clock, date, glowing voice visualizer orb, and anti-burn-in continuous drift animation.
+* 📋 **Live Tasks & Deadlines**: Voice scheduling (*"Remind me to have coffee in 15 minutes"* or *"at 10:00 AM"*), interactive tap-to-complete checkmarks, and real-time countdown badges (*"in 15m"*, *"overdue"*).
+* 🔁 **Daily Recurring Routines**: Automatic habit reminders (*"Peter, add routine gym daily at 7am"*, *"Shower at 8am"*, *"Journal at 10pm"*).
+* 🗣️ **Proactive Voice & Follow-Up Loop**: When time is up, Peter proactively speaks without tapping. After a set interval (e.g. 10m), Peter follows up (*"Did you finish your coffee? Can I mark it as done?"*) and automatically listens for your spoken reply.
+* 🎵 **Spotify Voice Control**: Full Spotify Connect control (*"Play lo-fi beats"*, *"Pause"*, *"Skip track"*, *"Set volume to 80%"*) with a live now-playing widget.
 
-git clone <this> peter && cd peter
-node bench.js                  # DO THIS FIRST — see below
-npm start
-```
+---
 
-Open `http://127.0.0.1:8080` in Chrome and tap anywhere to talk. `localhost` counts as a secure context, so mic and speech APIs work over plain HTTP.
+## Quickstart Guide
 
-Keep it alive: `termux-wake-lock`, and add `npm start` to `~/.termux/boot/` (Termux:Boot) so it survives a reboot.
+### Tier 1: Host Machine (Laptop / PC / Home Server)
+
+1. **Install Ollama**:
+   * macOS / Linux: `curl -fsSL https://ollama.com/install.sh | sh`
+   * Windows: Download from [ollama.com](https://ollama.com)
+
+2. **Pull a fast tool-calling model**:
+   ```sh
+   ollama pull qwen2.5:7b      # or qwen3.5:9b / llama3.1:8b
+   ```
+
+3. **Expose Ollama to your local Wi-Fi**:
+   * **macOS**:
+     ```sh
+     OLLAMA_HOST=0.0.0.0:11434 ollama serve
+     ```
+   * **Linux**: In `/etc/systemd/system/ollama.service.d/override.conf` add `Environment="OLLAMA_HOST=0.0.0.0:11434"` then `sudo systemctl restart ollama`.
+   * **Windows**: Set user environment variable `OLLAMA_HOST` to `0.0.0.0:11434` and restart Ollama.
+
+4. **Find your host machine's IP address**:
+   * macOS: `ipconfig getifaddr en0` (e.g. `192.168.1.25`)
+   * Linux: `hostname -I | awk '{print $1}'`
+   * Windows: `ipconfig`
+
+---
+
+### Tier 2: Desk Terminal (Phone / Termux)
+
+1. **Install Termux from F-Droid** (do not use Play Store version).
+2. **Install Node.js & Git**:
+   ```sh
+   pkg update -y && pkg install nodejs-lts git openssh -y
+   termux-wake-lock
+   ```
+3. **Clone and Run**:
+   ```sh
+   git clone <YOUR_REPO_URL> peter && cd peter
+   
+   # Start Peter pointing to your host machine's Ollama IP:
+   LLM_BASE=http://192.168.1.25:11434/v1 LLM_MODEL=qwen2.5:7b npm start
+   ```
+
+4. **Open in Chrome on the Phone**:
+   * Open `http://127.0.0.1:8080`.
+   * Tap anywhere to grant microphone permission.
+   * Tap **⋮ (menu) → Add to Home screen** (or "Install app") and launch fullscreen.
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `LLM_BASE` | `http://127.0.0.1:11434/v1` | OpenAI-compatible endpoint (Ollama on laptop, local server, or hosted API) |
+| `LLM_MODEL` | `llama3.2:1b` | Model name (e.g. `qwen2.5:7b`, `qwen3.5:9b`, `gpt-4o-mini`) |
+| `LLM_KEY` | `ollama` | API key (required if using hosted endpoints like OpenRouter / Groq / OpenAI) |
+| `PORT` | `8080` | Port for the web interface and API |
+| `SPOTIFY_CLIENT_ID` | `""` | Optional Spotify Developer Client ID |
+| `SPOTIFY_CLIENT_SECRET` | `""` | Optional Spotify Developer Client Secret |
 
 ---
 
 ## Spotify Setup (Optional)
 
-1. Open `http://127.0.0.1:8080/auth/spotify` in your browser.
-2. Enter your Spotify Client ID & Secret from [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) (set redirect URI to `http://127.0.0.1:8080/auth/spotify/callback`).
-3. Tap **Connect** — credentials will be saved to `data/spotify_auth.json`.
-4. Now you can say *"Play some jazz on Spotify"* or *"Pause the music"*.
+1. Create a free app at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) and add `http://127.0.0.1:8080/auth/spotify/callback` to the **Redirect URIs**.
+2. Open `http://127.0.0.1:8080/auth/spotify` in Chrome.
+3. Enter your Client ID and Client Secret, then tap **Connect**.
+4. Spotify credentials will be stored in `data/spotify_auth.json`. You can now control playback by voice!
 
 ---
 
-## Read the benchmark before building more
+## Adding Voice Skills
 
-`node bench.js` prints seconds-to-reply for three real prompts. If a 1B model on this phone lands over ~3s, the fix is moving `LLM_BASE` to a machine that can keep up (PC on local Wi-Fi or fast cloud endpoint):
-
-```sh
-LLM_BASE=http://192.168.1.x:11434/v1 LLM_MODEL=qwen2.5:7b npm start
-```
-
-Env options: `LLM_BASE`, `LLM_MODEL`, `LLM_KEY`, `PORT`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`.
-
----
-
-## Adding a capability
-
-One entry in `server/tools.js` — schema plus a function. The model picks it up on the next turn; no wiring anywhere else.
+Add a single entry in `server/tools.js` (schema + `run()`). The LLM immediately gains access to it on the next turn:
 
 ```js
 lights_off: {
-  description: 'Turn off the living room lights.',
+  description: 'Turn off the living room lights via Home Assistant.',
   parameters: { type: 'object', properties: {} },
-  run: async () => fetch(HA + '/api/services/light/turn_off', { ... }) && 'Done',
-},
+  run: async () => {
+    await fetch('http://homeassistant.local:8123/api/services/light/turn_off', { ... })
+    return 'Living room lights turned off.'
+  },
+}
 ```
 
-`npm test` covers time parsing, store, proactive scheduler, and tool calling with a fake model — no network needed.
+Run `npm test` to verify all tool calling loops, time parsing, and scheduler functionality.
